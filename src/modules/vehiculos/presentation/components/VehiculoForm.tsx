@@ -1,27 +1,18 @@
-
 import { useState } from 'react';
 import {
-    Alert,
-    Button,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput
+  Button,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
 } from 'react-native';
 
-import { VehiculoUseCases } from '../../application/usecases/VehiculoUseCases';
-import type { Vehiculo } from '../../domain/entities/Vehiculo';
-import { SupabaseVehiculoRepository } from '../../infrastructure/repositories/SupabaseVehiculoRepository';
-
-const casosDeUso = new VehiculoUseCases(
-  new SupabaseVehiculoRepository()
-);
-
-type TipoVehiculo = {
-  id_tipo: string;
-  nombre: string;
-};
+import { vehiculoUseCases as casosDeUso } from '@/core/container';
+import { mostrarMensaje } from '@/core/ui/dialogos';
+import type { TipoVehiculo } from '../../domain/entities/TipoVehiculo';
+import type { NuevoVehiculo, Vehiculo } from '../../domain/entities/Vehiculo';
+import { validarVehiculo } from '../../domain/rules/validarVehiculo';
 
 type Props = {
   tipos: TipoVehiculo[];
@@ -29,47 +20,34 @@ type Props = {
   vehiculo?: Vehiculo | null;
 };
 
-export default function VehiculoForm({
-  tipos,
-  alGuardar,
-  vehiculo,
-}: Props) {
+export default function VehiculoForm({ tipos, alGuardar, vehiculo }: Props) {
   const [placa, setPlaca] = useState(vehiculo?.placa ?? '');
   const [marca, setMarca] = useState(vehiculo?.marca ?? '');
   const [modelo, setModelo] = useState(vehiculo?.modelo ?? '');
   const [color, setColor] = useState(vehiculo?.color ?? '');
-  const [propietario, setPropietario] = useState(
-    vehiculo?.propietario ?? ''
-  );
+  const [propietario, setPropietario] = useState(vehiculo?.propietario ?? '');
   const [idTipo, setIdTipo] = useState(vehiculo?.id_tipo ?? '');
   const [guardando, setGuardando] = useState(false);
 
   const editando = Boolean(vehiculo);
 
   async function guardar() {
-    if (
-      !placa.trim() ||
-      !marca.trim() ||
-      !modelo.trim() ||
-      !color.trim() ||
-      !propietario.trim() ||
-      !idTipo
-    ) {
-      Alert.alert('Atención', 'Completa todos los campos');
+    const datos: NuevoVehiculo = {
+      placa: placa.trim().toUpperCase(),
+      marca: marca.trim(),
+      modelo: modelo.trim(),
+      color: color.trim(),
+      propietario: propietario.trim(),
+      id_tipo: idTipo,
+    };
+
+    if (!validarVehiculo(datos)) {
+      mostrarMensaje('Atención', 'Completa todos los campos');
       return;
     }
 
     try {
       setGuardando(true);
-
-      const datos = {
-        placa: placa.trim().toUpperCase(),
-        marca: marca.trim(),
-        modelo: modelo.trim(),
-        color: color.trim(),
-        propietario: propietario.trim(),
-        id_tipo: idTipo,
-      };
 
       if (vehiculo) {
         await casosDeUso.actualizar(vehiculo.id_vehiculo, datos);
@@ -77,7 +55,7 @@ export default function VehiculoForm({
         await casosDeUso.crear(datos);
       }
 
-      Alert.alert(
+      mostrarMensaje(
         'Éxito',
         editando
           ? 'Vehículo actualizado correctamente'
@@ -86,11 +64,9 @@ export default function VehiculoForm({
 
       alGuardar();
     } catch (error) {
-      Alert.alert(
+      mostrarMensaje(
         'Error',
-        error instanceof Error
-          ? error.message
-          : 'No se pudo guardar el vehículo'
+        error instanceof Error ? error.message : 'No se pudo guardar el vehículo'
       );
     } finally {
       setGuardando(false);
@@ -145,10 +121,7 @@ export default function VehiculoForm({
         <Pressable
           key={tipo.id_tipo}
           onPress={() => setIdTipo(tipo.id_tipo)}
-          style={[
-            styles.tipo,
-            idTipo === tipo.id_tipo && styles.seleccionado,
-          ]}
+          style={[styles.tipo, idTipo === tipo.id_tipo && styles.seleccionado]}
         >
           <Text>
             {idTipo === tipo.id_tipo ? '● ' : '○ '}
