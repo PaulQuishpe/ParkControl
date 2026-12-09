@@ -1,3 +1,4 @@
+
 import type { TipoVehiculo } from '../../domain/entities/TipoVehiculo';
 import type { TipoVehiculoRepository } from '../../domain/ports/TipoVehiculoRepository';
 

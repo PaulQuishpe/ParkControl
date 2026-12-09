@@ -1,12 +1,13 @@
+
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
-  Button,
-  FlatList,
-  StyleSheet,
-  Text,
-  View,
+    ActivityIndicator,
+    Button,
+    FlatList,
+    StyleSheet,
+    Text,
+    View,
 } from 'react-native';
 
 import {
@@ -14,11 +15,13 @@ import {
   tipoVehiculoUseCases,
 } from '@/core/container';
 import { confirmar, mostrarMensaje } from '@/core/ui/dialogos';
+import { useSesion } from '@/modules/cuentas/presentation/SesionProvider';
 import type { TipoVehiculo } from '../../domain/entities/TipoVehiculo';
 import type { Vehiculo } from '../../domain/entities/Vehiculo';
 import VehiculoForm from '../components/VehiculoForm';
 
 export default function VehiculosScreen() {
+  const { usuario, cerrarSesion } = useSesion();
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([]);
   const [tipos, setTipos] = useState<TipoVehiculo[]>([]);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
@@ -40,7 +43,9 @@ export default function VehiculosScreen() {
       setVehiculos(listaVehiculos);
       setTipos(listaTipos);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al cargar datos');
+      setError(
+        err instanceof Error ? err.message : 'Error al cargar datos'
+      );
     } finally {
       setCargando(false);
     }
@@ -83,6 +88,12 @@ export default function VehiculosScreen() {
     }
   }
 
+  async function salir() {
+    if (await confirmar('Cerrar sesión', '¿Deseas cerrar la sesión?', 'Salir')) {
+      await cerrarSesion();
+    }
+  }
+
   async function eliminarVehiculo(id: string) {
     try {
       setEliminando(id);
@@ -102,7 +113,10 @@ export default function VehiculosScreen() {
   if (mostrarFormulario) {
     return (
       <View style={styles.container}>
-        <Button title="Volver a la lista" onPress={cerrarFormulario} />
+        <Button
+          title="Volver a la lista"
+          onPress={cerrarFormulario}
+        />
         <VehiculoForm
           key={vehiculoEditar?.id_vehiculo ?? 'nuevo'}
           tipos={tipos}
@@ -118,10 +132,18 @@ export default function VehiculosScreen() {
       <Text style={styles.titulo}>ParkControl</Text>
       <Text style={styles.subtitulo}>Gestión de Vehículos</Text>
 
+      <View style={styles.sesion}>
+        <Text style={styles.usuario}>Usuario: {usuario?.username}</Text>
+        <Button title="Cerrar sesión" color="#546E7A" onPress={() => void salir()} />
+      </View>
+
       <Button title="Nuevo vehículo" onPress={nuevoVehiculo} />
 
       <View style={styles.separacion}>
-        <Button title="Actualizar lista" onPress={() => void cargarDatos()} />
+        <Button
+          title="Actualizar lista"
+          onPress={() => void cargarDatos()}
+        />
       </View>
 
       {cargando ? (
@@ -133,7 +155,9 @@ export default function VehiculosScreen() {
           data={vehiculos}
           keyExtractor={(item) => item.id_vehiculo}
           ListEmptyComponent={
-            <Text style={styles.vacio}>No hay vehículos registrados todavía.</Text>
+            <Text style={styles.vacio}>
+              No hay vehículos registrados todavía.
+            </Text>
           }
           renderItem={({ item }) => (
             <View style={styles.tarjeta}>
@@ -143,12 +167,15 @@ export default function VehiculosScreen() {
               <Text>Color: {item.color}</Text>
               <Text>Propietario: {item.propietario}</Text>
               <Text>
-                Tipo: {tipos.find((t) => t.id_tipo === item.id_tipo)?.nombre ?? 'Sin tipo'}
+                Tipo: {tipos.find(t => t.id_tipo === item.id_tipo)?.nombre ?? 'Sin tipo'}
               </Text>
 
               <View style={styles.botones}>
                 <View style={styles.boton}>
-                  <Button title="Editar" onPress={() => editarVehiculo(item)} />
+                  <Button
+                    title="Editar"
+                    onPress={() => editarVehiculo(item)}
+                  />
                 </View>
 
                 <View style={styles.boton}>
@@ -185,6 +212,16 @@ const styles = StyleSheet.create({
     fontSize: 20,
     marginBottom: 20,
     textAlign: 'center',
+  },
+  sesion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  usuario: {
+    fontSize: 15,
+    color: '#333333',
   },
   separacion: {
     marginTop: 12,

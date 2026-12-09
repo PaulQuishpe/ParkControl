@@ -1,3 +1,5 @@
+
+// Alert.alert no hace nada en web, así que en web usamos window.alert / window.confirm.
 import { Alert, Platform } from 'react-native';
 
 export function mostrarMensaje(titulo: string, mensaje: string): void {
