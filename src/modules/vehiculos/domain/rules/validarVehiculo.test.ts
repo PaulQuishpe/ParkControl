@@ -33,4 +33,10 @@ describe('Validación de vehículos', () => {
 
     expect(validarVehiculo(datos)).toBe(false);
   });
+
+  test('Rechaza un vehículo sin tipo', () => {
+    const datos = { ...vehiculo, id_tipo: '' };
+
+    expect(validarVehiculo(datos)).toBe(false);
+  });
 });

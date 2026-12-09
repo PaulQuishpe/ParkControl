@@ -1,0 +1,683 @@
+openapi: 3.0.3
+info:
+  title: ParkControl API
+  version: 1.0.0
+  description: API REST para la gestión de vehículos
+paths:
+  /api/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: POST /api/auth/login/ -> devuelve {access, refresh}. Máximo de
+        intentos por minuto.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenObtainPair'
+          description: ''
+  /api/auth/refresh/:
+    post:
+      operationId: auth_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/auth/registro/:
+    post:
+      operationId: auth_registro_create
+      description: POST /api/auth/registro/ -> crea un usuario nuevo.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Registro'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Registro'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Registro'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Registro'
+          description: ''
+  /api/auth/yo/:
+    get:
+      operationId: auth_yo_retrieve
+      description: GET /api/auth/yo/ -> datos del usuario que tiene la sesión.
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+  /api/schema/:
+    get:
+      operationId: schema_retrieve
+      description: |-
+        OpenApi3 schema for this API. Format can be selected via content negotiation.
+
+        - YAML: application/vnd.oai.openapi
+        - JSON: application/vnd.oai.openapi+json
+      parameters:
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - json
+          - yaml
+      - in: query
+        name: lang
+        schema:
+          type: string
+          enum:
+          - af
+          - ar
+          - ar-dz
+          - ast
+          - az
+          - be
+          - bg
+          - bn
+          - br
+          - bs
+          - ca
+          - ckb
+          - cs
+          - cy
+          - da
+          - de
+          - dsb
+          - el
+          - en
+          - en-au
+          - en-gb
+          - eo
+          - es
+          - es-ar
+          - es-co
+          - es-mx
+          - es-ni
+          - es-ve
+          - et
+          - eu
+          - fa
+          - fi
+          - fr
+          - fy
+          - ga
+          - gd
+          - gl
+          - he
+          - hi
+          - hr
+          - hsb
+          - ht
+          - hu
+          - hy
+          - ia
+          - id
+          - ig
+          - io
+          - is
+          - it
+          - ja
+          - ka
+          - kab
+          - kk
+          - km
+          - kn
+          - ko
+          - ky
+          - lb
+          - lt
+          - lv
+          - mk
+          - ml
+          - mn
+          - mr
+          - ms
+          - my
+          - nb
+          - ne
+          - nl
+          - nn
+          - os
+          - pa
+          - pl
+          - pt
+          - pt-br
+          - ro
+          - ru
+          - sk
+          - sl
+          - sq
+          - sr
+          - sr-latn
+          - sv
+          - sw
+          - ta
+          - te
+          - tg
+          - th
+          - tk
+          - tr
+          - tt
+          - udm
+          - ug
+          - uk
+          - ur
+          - uz
+          - vi
+          - zh-hans
+          - zh-hant
+      tags:
+      - schema
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/vnd.oai.openapi:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/yaml:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/vnd.oai.openapi+json:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/tipos-vehiculo/:
+    get:
+      operationId: tipos_vehiculo_list
+      description: GET /api/tipos-vehiculo/ lista los tipos (solo lectura).
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Qué campo usar para ordenar los resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Un término de búsqueda.
+        schema:
+          type: string
+      tags:
+      - tipos-vehiculo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TipoVehiculo'
+          description: ''
+  /api/tipos-vehiculo/{id}/:
+    get:
+      operationId: tipos_vehiculo_retrieve
+      description: GET /api/tipos-vehiculo/ lista los tipos (solo lectura).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este tipo de vehículo.
+        required: true
+      tags:
+      - tipos-vehiculo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TipoVehiculo'
+          description: ''
+  /api/vehiculos/:
+    get:
+      operationId: vehiculos_list
+      description: |-
+        GET    /api/vehiculos/        lista los vehículos del usuario
+        POST   /api/vehiculos/        crea un vehículo
+        GET    /api/vehiculos/{id}/   detalle
+        PUT    /api/vehiculos/{id}/   actualiza todo
+        PATCH  /api/vehiculos/{id}/   actualiza algunos campos
+        DELETE /api/vehiculos/{id}/   elimina
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Qué campo usar para ordenar los resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Un término de búsqueda.
+        schema:
+          type: string
+      - in: query
+        name: tipo
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - vehiculos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Vehiculo'
+          description: ''
+    post:
+      operationId: vehiculos_create
+      description: |-
+        GET    /api/vehiculos/        lista los vehículos del usuario
+        POST   /api/vehiculos/        crea un vehículo
+        GET    /api/vehiculos/{id}/   detalle
+        PUT    /api/vehiculos/{id}/   actualiza todo
+        PATCH  /api/vehiculos/{id}/   actualiza algunos campos
+        DELETE /api/vehiculos/{id}/   elimina
+      tags:
+      - vehiculos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Vehiculo'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Vehiculo'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Vehiculo'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehiculo'
+          description: ''
+  /api/vehiculos/{id}/:
+    get:
+      operationId: vehiculos_retrieve
+      description: |-
+        GET    /api/vehiculos/        lista los vehículos del usuario
+        POST   /api/vehiculos/        crea un vehículo
+        GET    /api/vehiculos/{id}/   detalle
+        PUT    /api/vehiculos/{id}/   actualiza todo
+        PATCH  /api/vehiculos/{id}/   actualiza algunos campos
+        DELETE /api/vehiculos/{id}/   elimina
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este vehiculo.
+        required: true
+      tags:
+      - vehiculos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehiculo'
+          description: ''
+    put:
+      operationId: vehiculos_update
+      description: |-
+        GET    /api/vehiculos/        lista los vehículos del usuario
+        POST   /api/vehiculos/        crea un vehículo
+        GET    /api/vehiculos/{id}/   detalle
+        PUT    /api/vehiculos/{id}/   actualiza todo
+        PATCH  /api/vehiculos/{id}/   actualiza algunos campos
+        DELETE /api/vehiculos/{id}/   elimina
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este vehiculo.
+        required: true
+      tags:
+      - vehiculos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Vehiculo'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Vehiculo'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Vehiculo'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehiculo'
+          description: ''
+    patch:
+      operationId: vehiculos_partial_update
+      description: |-
+        GET    /api/vehiculos/        lista los vehículos del usuario
+        POST   /api/vehiculos/        crea un vehículo
+        GET    /api/vehiculos/{id}/   detalle
+        PUT    /api/vehiculos/{id}/   actualiza todo
+        PATCH  /api/vehiculos/{id}/   actualiza algunos campos
+        DELETE /api/vehiculos/{id}/   elimina
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este vehiculo.
+        required: true
+      tags:
+      - vehiculos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedVehiculo'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedVehiculo'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedVehiculo'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehiculo'
+          description: ''
+    delete:
+      operationId: vehiculos_destroy
+      description: |-
+        GET    /api/vehiculos/        lista los vehículos del usuario
+        POST   /api/vehiculos/        crea un vehículo
+        GET    /api/vehiculos/{id}/   detalle
+        PUT    /api/vehiculos/{id}/   actualiza todo
+        PATCH  /api/vehiculos/{id}/   actualiza algunos campos
+        DELETE /api/vehiculos/{id}/   elimina
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Un Cadena UUID que identifique este vehiculo.
+        required: true
+      tags:
+      - vehiculos
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+components:
+  schemas:
+    PatchedVehiculo:
+      type: object
+      properties:
+        id_vehiculo:
+          type: string
+          format: uuid
+          readOnly: true
+        placa:
+          type: string
+          maxLength: 10
+        marca:
+          type: string
+          maxLength: 60
+        modelo:
+          type: string
+          maxLength: 60
+        color:
+          type: string
+          maxLength: 30
+        propietario:
+          type: string
+          maxLength: 120
+        id_tipo:
+          type: string
+          format: uuid
+        creado:
+          type: string
+          format: date-time
+          readOnly: true
+        actualizado:
+          type: string
+          format: date-time
+          readOnly: true
+    Registro:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          title: Nombre de usuario
+          description: 'Requerido. 150 carácteres como máximo. Únicamente letras,
+            dígitos y @/./+/-/_ '
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - id
+      - password
+      - username
+    TipoVehiculo:
+      type: object
+      properties:
+        id_tipo:
+          type: string
+          format: uuid
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 60
+        descripcion:
+          type: string
+      required:
+      - id_tipo
+      - nombre
+    TokenObtainPair:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - password
+      - refresh
+      - username
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          writeOnly: true
+      required:
+      - access
+      - refresh
+    Usuario:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+          title: Nombre de usuario
+          description: 'Requerido. 150 carácteres como máximo. Únicamente letras,
+            dígitos y @/./+/-/_ '
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: Dirección de correo electrónico
+      required:
+      - email
+      - id
+      - username
+    Vehiculo:
+      type: object
+      properties:
+        id_vehiculo:
+          type: string
+          format: uuid
+          readOnly: true
+        placa:
+          type: string
+          maxLength: 10
+        marca:
+          type: string
+          maxLength: 60
+        modelo:
+          type: string
+          maxLength: 60
+        color:
+          type: string
+          maxLength: 30
+        propietario:
+          type: string
+          maxLength: 120
+        id_tipo:
+          type: string
+          format: uuid
+        creado:
+          type: string
+          format: date-time
+          readOnly: true
+        actualizado:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actualizado
+      - color
+      - creado
+      - id_tipo
+      - id_vehiculo
+      - marca
+      - modelo
+      - placa
+      - propietario
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -1,3 +1,4 @@
+
 import { peticion } from '@/core/api/httpClient';
 
 import type { TipoVehiculo } from '../../domain/entities/TipoVehiculo';
@@ -5,6 +6,6 @@ import type { TipoVehiculoRepository } from '../../domain/ports/TipoVehiculoRepo
 
 export class ApiTipoVehiculoRepository implements TipoVehiculoRepository {
   listar(): Promise<TipoVehiculo[]> {
-    return peticion<TipoVehiculo[]>('/tipos-vehiculo');
+    return peticion<TipoVehiculo[]>('/api/tipos-vehiculo/');
   }
 }

@@ -65,6 +65,13 @@ describe('Casos de uso de vehículos', () => {
     expect(repositorio.crear).toHaveBeenCalledWith(nuevoVehiculo);
   });
 
+  test('No crea un vehículo con campos vacíos', async () => {
+    await expect(
+      casosDeUso.crear({ ...nuevoVehiculo, placa: '  ' })
+    ).rejects.toThrow('Completa todos los campos');
+    expect(repositorio.crear).not.toHaveBeenCalled();
+  });
+
   test('Actualiza un vehículo', async () => {
     const actualizado = { ...vehiculo, color: 'Negro' };
     repositorio.actualizar.mockResolvedValue(actualizado);

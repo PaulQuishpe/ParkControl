@@ -1,18 +1,27 @@
-import { useState } from 'react';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Controller, useForm } from 'react-hook-form';
 import {
+  ActivityIndicator,
   Button,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
+  View,
 } from 'react-native';
 
+import { ApiError } from '@/core/api/ApiError';
 import { vehiculoUseCases as casosDeUso } from '@/core/container';
+import { CampoTexto } from '@/core/ui/CampoTexto';
 import { mostrarMensaje } from '@/core/ui/dialogos';
 import type { TipoVehiculo } from '../../domain/entities/TipoVehiculo';
 import type { NuevoVehiculo, Vehiculo } from '../../domain/entities/Vehiculo';
-import { validarVehiculo } from '../../domain/rules/validarVehiculo';
+import {
+  CAMPOS_VEHICULO,
+  esquemaVehiculo,
+  type DatosFormularioVehiculo,
+} from './esquemaVehiculo';
 
 type Props = {
   tipos: TipoVehiculo[];
@@ -21,34 +30,33 @@ type Props = {
 };
 
 export default function VehiculoForm({ tipos, alGuardar, vehiculo }: Props) {
-  const [placa, setPlaca] = useState(vehiculo?.placa ?? '');
-  const [marca, setMarca] = useState(vehiculo?.marca ?? '');
-  const [modelo, setModelo] = useState(vehiculo?.modelo ?? '');
-  const [color, setColor] = useState(vehiculo?.color ?? '');
-  const [propietario, setPropietario] = useState(vehiculo?.propietario ?? '');
-  const [idTipo, setIdTipo] = useState(vehiculo?.id_tipo ?? '');
-  const [guardando, setGuardando] = useState(false);
-
   const editando = Boolean(vehiculo);
 
-  async function guardar() {
+  const {
+    control,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<DatosFormularioVehiculo>({
+    resolver: zodResolver(esquemaVehiculo),
+    mode: 'onChange',
+    defaultValues: {
+      placa: vehiculo?.placa ?? '',
+      marca: vehiculo?.marca ?? '',
+      modelo: vehiculo?.modelo ?? '',
+      color: vehiculo?.color ?? '',
+      propietario: vehiculo?.propietario ?? '',
+      id_tipo: vehiculo?.id_tipo ?? '',
+    },
+  });
+
+  const guardar = handleSubmit(async (formulario) => {
     const datos: NuevoVehiculo = {
-      placa: placa.trim().toUpperCase(),
-      marca: marca.trim(),
-      modelo: modelo.trim(),
-      color: color.trim(),
-      propietario: propietario.trim(),
-      id_tipo: idTipo,
+      ...formulario,
+      placa: formulario.placa.replace(/\s/g, '').toUpperCase(),
     };
 
-    if (!validarVehiculo(datos)) {
-      mostrarMensaje('Atención', 'Completa todos los campos');
-      return;
-    }
-
     try {
-      setGuardando(true);
-
       if (vehiculo) {
         await casosDeUso.actualizar(vehiculo.id_vehiculo, datos);
       } else {
@@ -61,86 +69,77 @@ export default function VehiculoForm({ tipos, alGuardar, vehiculo }: Props) {
           ? 'Vehículo actualizado correctamente'
           : 'Vehículo registrado correctamente'
       );
-
       alGuardar();
     } catch (error) {
+      // Los errores del serializador de Django se muestran debajo de su campo
+      if (error instanceof ApiError) {
+        for (const campo of CAMPOS_VEHICULO) {
+          const mensaje = error.campos[campo];
+          if (mensaje) setError(campo, { type: 'server', message: mensaje });
+        }
+      }
       mostrarMensaje(
         'Error',
         error instanceof Error ? error.message : 'No se pudo guardar el vehículo'
       );
-    } finally {
-      setGuardando(false);
     }
-  }
+  });
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <Text style={styles.titulo}>
         {editando ? 'Editar vehículo' : 'Nuevo vehículo'}
       </Text>
 
-      <TextInput
-        style={styles.input}
+      <CampoTexto
+        control={control}
+        name="placa"
         placeholder="Placa"
-        value={placa}
-        onChangeText={setPlaca}
         autoCapitalize="characters"
+        error={errors.placa?.message}
       />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Marca"
-        value={marca}
-        onChangeText={setMarca}
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Modelo"
-        value={modelo}
-        onChangeText={setModelo}
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Color"
-        value={color}
-        onChangeText={setColor}
-      />
-
-      <TextInput
-        style={styles.input}
+      <CampoTexto control={control} name="marca" placeholder="Marca" error={errors.marca?.message} />
+      <CampoTexto control={control} name="modelo" placeholder="Modelo" error={errors.modelo?.message} />
+      <CampoTexto control={control} name="color" placeholder="Color" error={errors.color?.message} />
+      <CampoTexto
+        control={control}
+        name="propietario"
         placeholder="Propietario"
-        value={propietario}
-        onChangeText={setPropietario}
+        error={errors.propietario?.message}
       />
 
       <Text style={styles.etiqueta}>Tipo de vehículo:</Text>
 
-      {tipos.map((tipo) => (
-        <Pressable
-          key={tipo.id_tipo}
-          onPress={() => setIdTipo(tipo.id_tipo)}
-          style={[styles.tipo, idTipo === tipo.id_tipo && styles.seleccionado]}
-        >
-          <Text>
-            {idTipo === tipo.id_tipo ? '● ' : '○ '}
-            {tipo.nombre}
-          </Text>
-        </Pressable>
-      ))}
-
-      <Button
-        title={
-          guardando
-            ? 'Guardando...'
-            : editando
-              ? 'Actualizar vehículo'
-              : 'Guardar vehículo'
-        }
-        onPress={() => void guardar()}
-        disabled={guardando}
+      <Controller
+        control={control}
+        name="id_tipo"
+        render={({ field: { value, onChange } }) => (
+          <View style={styles.tipos}>
+            {tipos.map((tipo) => (
+              <Pressable
+                key={tipo.id_tipo}
+                onPress={() => onChange(tipo.id_tipo)}
+                style={[styles.tipo, value === tipo.id_tipo && styles.seleccionado]}
+              >
+                <Text>
+                  {value === tipo.id_tipo ? '● ' : '○ '}
+                  {tipo.nombre}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
       />
+      {errors.id_tipo ? <Text style={styles.error}>{errors.id_tipo.message}</Text> : null}
+
+      {isSubmitting ? (
+        <ActivityIndicator />
+      ) : (
+        <Button
+          title={editando ? 'Actualizar vehículo' : 'Guardar vehículo'}
+          onPress={() => void guardar()}
+        />
+      )}
     </ScrollView>
   );
 }
@@ -157,17 +156,12 @@ const styles = StyleSheet.create({
     color: '#1565C0',
     marginBottom: 10,
   },
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CCCCCC',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-  },
   etiqueta: {
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  tipos: {
+    gap: 8,
   },
   tipo: {
     padding: 12,
@@ -176,5 +170,9 @@ const styles = StyleSheet.create({
   },
   seleccionado: {
     backgroundColor: '#BBDEFB',
+  },
+  error: {
+    color: '#C62828',
+    fontSize: 13,
   },
 });
