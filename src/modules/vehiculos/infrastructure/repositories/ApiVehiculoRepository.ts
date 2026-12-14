@@ -1,30 +1,39 @@
 
-import { ApiError } from '@/core/api/ApiError';
-import { peticion } from '@/core/api/httpClient';
+/**
+ * REPOSITORIO HTTP DE VEHÍCULOS
+ * Traduce el dominio de la app <-> JSON de la API de Django. La app nunca se conecta
+ * directamente a la base: el backend es quien guarda en Supabase. El token lo añade
+ * el cliente HTTP compartido.
+ */
+import { Platform } from 'react-native';
 
-import type { NuevoVehiculo, Vehiculo } from '../../domain/entities/Vehiculo';
+import { peticion } from '@/core/api/clienteHttp';
+import { subirArchivo } from '@/core/api/subirArchivo';
+
+import type {
+  FiltrosVehiculos,
+  FotoParaSubir,
+  NuevoVehiculo,
+  Pagina,
+  Vehiculo,
+} from '../../domain/entities/Vehiculo';
 import type { VehiculoRepository } from '../../domain/ports/VehiculoRepository';
+import { armarConsulta } from './consultaVehiculos';
 
-// Traduce el dominio de la app <-> JSON de la API de Django
-const RUTA = '/api/vehiculos/';
-const rutaDe = (id: string) => `${RUTA}${encodeURIComponent(id)}/`;
+// Django exige la barra final.
+const rutaDe = (id: string) => `/vehiculos/${encodeURIComponent(id)}/`;
 
 export class ApiVehiculoRepository implements VehiculoRepository {
-  listar(): Promise<Vehiculo[]> {
-    return peticion<Vehiculo[]>(RUTA);
+  listar(filtros?: FiltrosVehiculos): Promise<Pagina<Vehiculo>> {
+    return peticion<Pagina<Vehiculo>>(`/vehiculos/${armarConsulta(filtros)}`);
   }
 
-  async obtenerPorId(id: string): Promise<Vehiculo | null> {
-    try {
-      return await peticion<Vehiculo>(rutaDe(id));
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) return null;
-      throw error;
-    }
+  obtenerPorId(id: string): Promise<Vehiculo> {
+    return peticion<Vehiculo>(rutaDe(id));
   }
 
   crear(datos: NuevoVehiculo): Promise<Vehiculo> {
-    return peticion<Vehiculo>(RUTA, { metodo: 'POST', cuerpo: datos });
+    return peticion<Vehiculo>('/vehiculos/', { metodo: 'POST', cuerpo: datos });
   }
 
   actualizar(id: string, datos: Partial<NuevoVehiculo>): Promise<Vehiculo> {
@@ -33,5 +42,20 @@ export class ApiVehiculoRepository implements VehiculoRepository {
 
   async eliminar(id: string): Promise<void> {
     await peticion<void>(rutaDe(id), { metodo: 'DELETE' });
+  }
+
+  /**
+   * multipart/form-data: formato HTTP para enviar ARCHIVOS (el cuerpo va en "partes").
+   * Celular: subidor nativo de expo-file-system. Web: FormData con un Blob real.
+   */
+  async subirFoto(id: string, foto: FotoParaSubir): Promise<Vehiculo> {
+    const ruta = `${rutaDe(id)}foto/`;
+    if (Platform.OS !== 'web') {
+      return subirArchivo<Vehiculo>(ruta, foto);
+    }
+    const formulario = new FormData();
+    const respuesta = await fetch(foto.uri);
+    formulario.append('foto', await respuesta.blob(), foto.nombre);
+    return peticion<Vehiculo>(ruta, { metodo: 'POST', formulario });
   }
 }

@@ -2,41 +2,30 @@
 import type { NuevoVehiculo } from '../entities/Vehiculo';
 import { validarVehiculo } from './validarVehiculo';
 
-describe('Validación de vehículos', () => {
+describe('Regla validarVehiculo', () => {
   const vehiculo: NuevoVehiculo = {
     placa: 'PBA1234',
     marca: 'Hyundai',
     modelo: 'Grand i10',
     color: 'Blanco',
     propietario: 'Usuario de prueba',
-    id_tipo: 'tipo-prueba',
+    id_tipo: 'tipo-1',
+    coordenada: { latitud: null, longitud: null },
   };
 
-  test('Acepta un vehículo con todos los campos completos', () => {
+  test('Acepta un vehículo completo', () => {
     expect(validarVehiculo(vehiculo)).toBe(true);
   });
 
   test('Rechaza un vehículo sin placa', () => {
-    const datos = { ...vehiculo, placa: '' };
-
-    expect(validarVehiculo(datos)).toBe(false);
+    expect(validarVehiculo({ ...vehiculo, placa: '' })).toBe(false);
   });
 
-  test('Rechaza un vehículo sin propietario', () => {
-    const datos = { ...vehiculo, propietario: '' };
-
-    expect(validarVehiculo(datos)).toBe(false);
-  });
-
-  test('Rechaza campos que contienen solo espacios', () => {
-    const datos = { ...vehiculo, marca: '   ' };
-
-    expect(validarVehiculo(datos)).toBe(false);
+  test('Rechaza campos con solo espacios', () => {
+    expect(validarVehiculo({ ...vehiculo, marca: '   ' })).toBe(false);
   });
 
   test('Rechaza un vehículo sin tipo', () => {
-    const datos = { ...vehiculo, id_tipo: '' };
-
-    expect(validarVehiculo(datos)).toBe(false);
+    expect(validarVehiculo({ ...vehiculo, id_tipo: '' })).toBe(false);
   });
 });

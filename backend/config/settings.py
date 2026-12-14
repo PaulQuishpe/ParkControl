@@ -1,56 +1,91 @@
-"""Configuración de Django. Nada secreto en el código: todo sale de variables de entorno (.env)."""
+"""Configuración central del backend de ParkControl.
+
+"settings.py" es el único archivo donde Django aprende cómo funciona el proyecto:
+qué aplicaciones están activas, a qué base se conecta, cómo se autentica la gente
+y cómo se comporta la API REST.
+
+REGLA DE ORO: los secretos (clave de Django, contraseña de la base) NO se escriben aquí.
+Se leen del archivo .env, que nunca se sube a git.
+"""
 
 import os
+import socket
 import sys
 from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
+# Carpeta raíz del backend.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Carga las variables del archivo .env para que os.getenv pueda leerlas.
 load_dotenv(BASE_DIR / ".env")
 
 
-def env_bool(nombre: str, por_defecto: bool = False) -> bool:
-    valor = os.environ.get(nombre)
-    if valor is None:
-        return por_defecto
-    return valor.strip().lower() in ("1", "true", "si", "sí", "yes")
+def leer_lista(nombre):
+    """Convierte una variable como "a,b,c" en la lista ["a", "b", "c"]."""
+    return [valor.strip() for valor in os.getenv(nombre, "").split(",") if valor.strip()]
 
 
-def env_lista(nombre: str, por_defecto: str = "") -> list[str]:
-    valor = os.environ.get(nombre, por_defecto)
-    return [parte.strip() for parte in valor.split(",") if parte.strip()]
+def ip_red_local():
+    """Averigua la IP de esta computadora en la red Wi-Fi (la que usa el celular)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as conexion:
+        try:
+            # No envía datos: solo pregunta al sistema qué dirección usaría para salir a la red.
+            conexion.connect(("192.0.2.1", 80))
+            return conexion.getsockname()[0]
+        except OSError:
+            return "127.0.0.1"
 
 
-# Sin valor por defecto: si falta, la API no arranca (a propósito)
-SECRET_KEY = os.environ["SECRET_KEY"]
-# Falso por defecto: en la defensa no se muestran trazas con datos internos
-DEBUG = env_bool("DEBUG", False)
-ALLOWED_HOSTS = env_lista("ALLOWED_HOSTS", "localhost,127.0.0.1")
+# ---------------------------------------------------------------------------
+# Seguridad básica
+# ---------------------------------------------------------------------------
+
+# Firma la información interna y los tokens JWT. SIN valor por defecto a propósito:
+# si falta, el proyecto no arranca y no queda una clave débil.
+SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+
+# En True muestra el detalle de los errores (solo para desarrollo).
+DEBUG = os.getenv("DJANGO_DEBUG", "False") == "True"
+
+# Direcciones desde las que se acepta llamar al servidor.
+ALLOWED_HOSTS = leer_lista("DJANGO_ALLOWED_HOSTS")
+
+# En desarrollo se aceptan además la IP local (celular físico) y 10.0.2.2 (emulador Android).
+if DEBUG:
+    ALLOWED_HOSTS += [ip_red_local(), "10.0.2.2"]
+
+# ---------------------------------------------------------------------------
+# Aplicaciones y rutas
+# ---------------------------------------------------------------------------
 
 INSTALLED_APPS = [
+    # --- Incluidas con Django ---
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    # Terceros
+    # --- Terceros ---
     "rest_framework",
     "rest_framework_simplejwt",
     "drf_spectacular",
-    "django_filters",
+    "drf_spectacular_sidecar",
     "corsheaders",
-    # Propias
-    "cuentas",
-    "vehiculos",
+    # --- Propias (una por función del sistema) ---
+    "apps.nucleo",  # Errores comunes, traducción a HTTP, RLS.
+    "apps.cuentas",  # Registro e inicio de sesión.
+    "apps.vehiculos",  # CRUD de vehículos.
 ]
 
 MIDDLEWARE = [
-    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",  # Antes de CommonMiddleware.
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -71,33 +106,51 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
-            ],
+            ]
         },
     },
 ]
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Base de datos: PostgreSQL desde DATABASE_URL (Supabase o el de docker-compose)
-DATABASES = {
-    "default": dj_database_url.config(
-        env="DATABASE_URL",
-        conn_max_age=600,
-    )
-}
+# ---------------------------------------------------------------------------
+# Base de datos
+# ---------------------------------------------------------------------------
 
-# Las pruebas usan SQLite en memoria: no tocan la base real ni necesitan internet
-if "test" in sys.argv:
+EJECUTANDO_PRUEBAS = len(sys.argv) > 1 and sys.argv[1] == "test"
+
+if EJECUTANDO_PRUEBAS:
+    # Las pruebas usan una base temporal en memoria: nunca tocan los datos reales.
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
-elif not DATABASES["default"]:
-    raise RuntimeError("Falta DATABASE_URL en el archivo .env")
+    # Cifrar contraseñas es lento a propósito; en las pruebas se usa un método rápido.
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+else:
+    URL_BASE_DATOS = os.getenv("DATABASE_URL", "")
+    if not URL_BASE_DATOS or "PROJECT_REF" in URL_BASE_DATOS or "[YOUR" in URL_BASE_DATOS:
+        raise ImproperlyConfigured(
+            "Falta la conexión a Supabase en DATABASE_URL. "
+            "Ejecuta: python scripts/configurar_supabase.py"
+        )
+    # La conexión viaja cifrada (SSL) y se revisa antes de reutilizarse.
+    DATABASES = {
+        "default": dj_database_url.parse(URL_BASE_DATOS, ssl_require=True, conn_health_checks=True)
+    }
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 8},
+    },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+# ---------------------------------------------------------------------------
+# Idioma, estáticos y fotos
+# ---------------------------------------------------------------------------
 
 LANGUAGE_CODE = "es-ec"
 TIME_ZONE = "America/Guayaquil"
@@ -105,41 +158,53 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
 
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+# Fotos de los vehículos: se guardan en "media/" y se publican bajo /media/.
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
 
-# ---- Django REST Framework ----
+# Tamaño máximo de una foto (2 MB). El servidor NO confía en que la app ya la comprimió.
+FOTO_MAX_BYTES = 2 * 1024 * 1024
+
+CORS_ALLOWED_ORIGINS = leer_lista("CORS_ALLOWED_ORIGINS")
+
+# ---------------------------------------------------------------------------
+# API REST
+# ---------------------------------------------------------------------------
+
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
-    ],
-    "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticated",
-    ],
-    "DEFAULT_FILTER_BACKENDS": [
-        "django_filters.rest_framework.DjangoFilterBackend",
-        "rest_framework.filters.SearchFilter",
-        "rest_framework.filters.OrderingFilter",
-    ],
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # QUIÉN ERES: se lee el token de "Authorization: Bearer <token>".
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
+    # QUÉ PUEDES HACER: por defecto TODA la API exige un usuario autenticado.
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    # Listas por páginas de 20: { count, next, previous, results }.
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 20,
+    # LÍMITE DE INTENTOS: al pasarse, la API responde 429.
     "DEFAULT_THROTTLE_RATES": {
-        "login": os.environ.get("LIMITE_LOGIN", "5/min"),
-        "registro": os.environ.get("LIMITE_REGISTRO", "10/hour"),
+        "login": os.getenv("THROTTLE_LOGIN", "5/min"),
+        "registro": os.getenv("THROTTLE_REGISTRO", "10/min"),
     },
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # Convierte los errores del negocio en respuestas HTTP (400, 404, 409, 503).
+    "EXCEPTION_HANDLER": "apps.nucleo.manejador_errores.manejar_errores",
 }
 
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=60),
+    # El "access" vive poco (si lo roban sirve poco tiempo); el "refresh" solo pide accesos nuevos.
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    # Cada renovación entrega también un refresh nuevo.
+    "ROTATE_REFRESH_TOKENS": True,
 }
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "ParkControl API",
-    "DESCRIPTION": "API REST para la gestión de vehículos",
+    "TITLE": "API ParkControl",
+    "DESCRIPTION": "Backend de la app móvil: cuentas con JWT y CRUD de vehículos por usuario.",
     "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+    "REDOC_DIST": "SIDECAR",
+    "COMPONENT_SPLIT_REQUEST": True,
 }
-
-# ---- CORS (para la versión web de Expo) ----
-CORS_ALLOWED_ORIGINS = env_lista("CORS_ALLOWED_ORIGINS", "")
-CORS_ALLOW_ALL_ORIGINS = DEBUG and not CORS_ALLOWED_ORIGINS

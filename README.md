@@ -1,36 +1,62 @@
 # ParkControl
 
-CRUD de vehículos con app móvil (Expo) y servidor propio (Django + Django REST Framework) sobre PostgreSQL (Supabase).
+App móvil (Expo SDK 58 + TypeScript) para registrar vehículos, con servidor propio en Django + DRF por capas sobre Supabase (PostgreSQL).
 
 ```
-App Expo (src/)  --HTTP/JSON + JWT-->  backend/ (Django + DRF)  -->  PostgreSQL (Supabase)
+APP (Expo)  --HTTP + JSON + JWT-->  BACKEND (Django + DRF)  --SQL-->  Supabase
+login, CRUD, GPS, cámara,           Controller -> Service ->          RLS activo
+QR, sensores, huella...             Repository; JWT, dueño
 ```
 
-| Pieza | Tecnología | Dónde |
+## Estructura
+
+```
+backend/                  Django (ver backend/README.md)
+src/app/                  rutas (expo-router): login, registro, (app)/...
+src/core/api/             clienteHttp (token, 10 s de límite, 401 -> renovar -> repetir)
+src/core/contenedor.ts    raíz de composición de la app
+src/modules/cuentas/      sesión (GestorSesion, SecureStore), login y registro
+src/modules/vehiculos/    dominio, casos de uso, repositorio HTTP, pantallas y hooks
+src/modules/perifericos/  contratos, adaptadores Expo, lógica pura, servicios, hooks
+```
+
+## Periféricos
+
+| Periférico | Librería | Dónde se ve |
 |---|---|---|
-| Pantallas | React Native | `src/modules/*/presentation/screens` |
-| Formulario | react-hook-form + zod | `VehiculoForm.tsx`, `LoginScreen.tsx` |
-| Cliente HTTP | fetch + AbortController | `src/core/api/httpClient.ts` (token, tiempo límite, errores) |
-| Tokens | expo-secure-store | `src/core/api/tokens.ts` |
-| Repositorio | ApiVehiculoRepository | `src/modules/vehiculos/infrastructure` |
-| Serializador | DRF | `backend/vehiculos/serializers.py` |
-| ViewSet + permiso | DRF | `backend/vehiculos/views.py`, `permissions.py` |
-| Modelo | Django ORM | `backend/vehiculos/models.py` |
-| Base | PostgreSQL | `DATABASE_URL` en `backend/.env` |
+| GPS | expo-location | Formulario -> "Usar mi ubicación" |
+| Cámara y galería | expo-image-picker | Formulario -> "Foto del vehículo" |
+| QR y barras | expo-camera | Lista -> "Escanear QR / barras" |
+| Acelerómetro | expo-sensors | Lista -> sacudir para recargar |
+| Vibración | expo-haptics | GPS, guardar, escanear |
+| Compartir | Share (React Native) | Tarjeta -> "Compartir" |
+| Biometría | expo-local-authentication | Al abrir la app |
+| Notificaciones locales | expo-notifications | Al guardar |
 
-## Cómo correrlo
+El QR de un vehículo contiene `parkcontrol://vehiculo/<id>` (se muestra al editarlo). Un QR con cualquier otro texto, por ejemplo una placa, se usa como búsqueda.
 
-1. Backend: ver `backend/README.md` (`python manage.py runserver 0.0.0.0:8000`).
-2. App: copia `.env.example` a `.env` con la IP de tu PC y luego:
+## Correr
 
 ```bash
-npm install
+# .env con la IP de tu PC TERMINADA en /api
+EXPO_PUBLIC_API_URL=http://IP-DE-TU-PC:8000/api
 npx expo start -c
 ```
 
 ## Pruebas
 
 ```bash
-npm test                                   # app
-cd backend && python manage.py test        # API
+npm test                  # app
+npx tsc --noEmit          # tipos
+cd backend && python manage.py test
+```
+
+## APK
+
+```bash
+npm install -g eas-cli
+eas login
+eas init
+# en eas.json cambia CAMBIA-POR-LA-IP-DE-TU-PC por tu IP
+eas build --platform android --profile preview
 ```
